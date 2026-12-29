@@ -1,0 +1,13 @@
+= Changelog
+:toc:
+:toclevels: 2
+
+All notable changes to this project are documented here.
+
+== Unreleased
+
+=== Unarchive
+
+* Unarchive: adds support for unarchiving any archive or compressed file
+
+
