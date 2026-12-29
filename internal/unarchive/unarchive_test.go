@@ -48,7 +48,7 @@ func TestUnarchiveCommand(t *testing.T) {
 	for _, format := range []string{"", "zip"} {
 		output := filepath.Join(t.TempDir(), "output")
 		cmd := NewCommand()
-		cmd.SetArgs([]string{source, "--output", output, "--strip_prefix", "./pkg/", "--format", format})
+		cmd.SetArgs([]string{source, "--" + flagOutput, output, "--" + flagStripPrefix, "./pkg/", "--" + flagFormat, format})
 		if err := cmd.ExecuteContext(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -81,7 +81,7 @@ func TestUnarchivePaths(t *testing.T) {
 }
 
 func TestUnarchivePreservesExistingFile(t *testing.T) {
-	opts := options{source: testZIP(t, "file"), output: t.TempDir()}
+	opts := options{limits: defaultLimits(), source: testZIP(t, "file"), output: t.TempDir()}
 	name := filepath.Join(opts.output, "file")
 	if err := os.WriteFile(name, []byte("original"), 0o600); err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestUnarchivePreservesExistingFile(t *testing.T) {
 }
 
 func TestUnarchiveRejectsSymlinkEscape(t *testing.T) {
-	opts := options{source: testZIP(t, "link/file"), output: t.TempDir()}
+	opts := options{limits: defaultLimits(), source: testZIP(t, "link/file"), output: t.TempDir()}
 	outside := t.TempDir()
 	if err := os.Symlink(outside, filepath.Join(opts.output, "link")); err != nil {
 		if runtime.GOOS == "windows" && (errors.Is(err, os.ErrPermission) || errors.Is(err, errPrivilegeNotHeld)) {
@@ -176,7 +176,7 @@ func TestInvalidTar(t *testing.T) {
 	} {
 		t.Run(tc.message, func(t *testing.T) {
 			dir := t.TempDir()
-			opts := options{source: filepath.Join(dir, "input"), output: filepath.Join(dir, "out"), override: "tar"}
+			opts := options{limits: defaultLimits(), source: filepath.Join(dir, "input"), output: filepath.Join(dir, "out"), override: "tar"}
 			if err := os.WriteFile(opts.source, []byte(tc.input), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -186,7 +186,7 @@ func TestInvalidTar(t *testing.T) {
 				t.Fatalf("expected %q, got %v", tc.message, err)
 			}
 
-			if tc.input != "" && !strings.Contains(err.Error(), "--format=tar") {
+			if tc.input != "" && !strings.Contains(err.Error(), "--"+flagFormat+"=tar") {
 				t.Fatalf("missing format hint: %v", err)
 			}
 
@@ -204,7 +204,7 @@ func TestEmptyTar(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	opts := options{source: filepath.Join(dir, "empty.tar"), output: filepath.Join(dir, "out")}
+	opts := options{limits: defaultLimits(), source: filepath.Join(dir, "empty.tar"), output: filepath.Join(dir, "out")}
 	if err := os.WriteFile(opts.source, buf.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +238,7 @@ func TestTruncatedTar(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	opts := options{source: filepath.Join(dir, "broken.tar"), output: filepath.Join(dir, "out")}
+	opts := options{limits: defaultLimits(), source: filepath.Join(dir, "broken.tar"), output: filepath.Join(dir, "out")}
 	if err := os.WriteFile(opts.source, input, 0o600); err != nil {
 		t.Fatal(err)
 	}

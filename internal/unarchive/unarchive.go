@@ -36,6 +36,7 @@ type extractDir struct {
 	limits  limits
 	files   uint64
 	written uint64
+	links   []symlink
 }
 
 // Reject parent components before cleaning so they cannot change the subtree.
@@ -108,23 +109,29 @@ func (d *extractDir) extract(_ context.Context, entry archives.FileInfo) error {
 	local := filepath.FromSlash(name)
 	d.matched = true
 
-	switch {
-	case entry.IsDir():
+	if entry.IsDir() {
 		return d.root.MkdirAll(local, extractDirMode)
-	case entry.Mode().IsRegular() && entry.LinkTarget == "":
-		if d.limits.files != 0 && d.files >= d.limits.files {
-			return fmt.Errorf("%q exceeds --max_files (%d)", name, d.limits.files)
-		}
-		d.files++
+	}
 
-		src, err := entry.Open()
-		if err != nil {
-			return err
-		}
-		return d.writeFile(local, entry.Mode().Perm(), src)
-	default:
+	if d.limits.files != 0 && d.files >= d.limits.files {
+		return fmt.Errorf("%q exceeds --%s (%d)", name, flagMaxFiles, d.limits.files)
+	}
+	d.files += 1
+
+	if entry.Mode()&os.ModeSymlink != 0 {
+		return d.queueLink(local, entry.LinkTarget)
+	}
+
+	if !entry.Mode().IsRegular() || entry.LinkTarget != "" {
 		return fmt.Errorf("unsupported archive entry %q (%s)", name, entry.Mode())
 	}
+
+	src, err := entry.Open()
+	if err != nil {
+		return err
+	}
+
+	return d.writeFile(local, entry.Mode().Perm(), src)
 }
 
 func decompress(source *os.File, codec archives.Compression, output string, limits limits) error {
@@ -222,6 +229,10 @@ func extractInto(ctx context.Context, source *os.File, archive archives.Extracto
 	dest.root = root
 
 	err = readArchive(ctx, source, archive, dest.extract)
+	if err == nil {
+		err = dest.createLinks()
+	}
+
 	if err := errors.Join(err, root.Close()); err != nil {
 		return err
 	}
@@ -261,7 +272,7 @@ func extractionError(opts options, format archives.Format, cause error) error {
 	switch {
 	case errors.Is(cause, io.ErrUnexpectedEOF), errors.Is(cause, tar.ErrHeader),
 		errors.Is(cause, zip.ErrFormat), errors.Is(cause, gzip.ErrHeader):
-		return fmt.Errorf("%w\nHint: verify that the input matches --format=%s and is complete.", err, opts.override)
+		return fmt.Errorf("%w\nHint: verify that the input matches --%s=%s and is complete.", err, flagFormat, opts.override)
 	}
 
 	return err
@@ -283,9 +294,9 @@ func extract(ctx context.Context, opts options) error {
 		return fmt.Errorf("input file %q is empty", opts.source)
 	}
 
-	format, err := internal.Parse(ctx, opts.source, opts.override, source)
+	format, err := internal.Parse(ctx, opts.source, opts.override, source, windowCodecs(opts.limits.window)...)
 	if err != nil {
-		return fmt.Errorf("identify %q: %w", opts.source, err)
+		return fmt.Errorf("identify %q: %w", opts.source, windowError(err, opts.limits.window))
 	}
 
 	switch f := format.(type) {
@@ -293,7 +304,7 @@ func extract(ctx context.Context, opts options) error {
 		err = extractArchive(ctx, source, f, opts)
 	case archives.Compression:
 		if opts.stripPrefix != "" {
-			return errors.New("--strip_prefix requires an archive")
+			return errors.New("--" + flagStripPrefix + " requires an archive")
 		}
 
 		err = decompress(source, f, opts.output, opts.limits)
@@ -302,7 +313,7 @@ func extract(ctx context.Context, opts options) error {
 	}
 
 	if err != nil {
-		return extractionError(opts, format, err)
+		return extractionError(opts, format, windowError(err, opts.limits.window))
 	}
 
 	return nil

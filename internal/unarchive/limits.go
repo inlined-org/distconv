@@ -11,9 +11,10 @@ import (
 type byteSize uint64
 
 type limits struct {
-	files uint64
-	total byteSize
-	file  byteSize
+	files  uint64
+	total  byteSize
+	file   byteSize
+	window byteSize
 }
 
 type limitedWriter struct {
@@ -46,11 +47,11 @@ func (s *byteSize) Set(raw string) error {
 
 func (w *limitedWriter) Write(p []byte) (int, error) {
 	if max := w.limits.file; max != 0 && uint64(len(p)) > uint64(max)-w.file {
-		return 0, fmt.Errorf("exceeded --max_file_size (%s)", max)
+		return 0, fmt.Errorf("exceeded --%s (%s)", flagMaxFileSize, max)
 	}
 
 	if max := w.limits.total; max != 0 && uint64(len(p)) > uint64(max)-w.total {
-		return 0, fmt.Errorf("exceeded --max_size (%s)", max)
+		return 0, fmt.Errorf("exceeded --%s (%s)", flagMaxSize, max)
 	}
 
 	n, err := w.dst.Write(p)

@@ -43,19 +43,19 @@ func TestExtractionLimits(t *testing.T) {
 		value     string
 		remaining int
 	}{
-		{"--max_files", "1", 1},
-		{"--max_size", "13", 1},
-		{"--max_file_size", "6", 0},
-		{"--max_files", "2", 2},
-		{"--max_size", "14", 2},
-		{"--max_file_size", "7", 2},
-		{"--max_size", "0", 2},
+		{"--" + flagMaxFiles, "1", 1},
+		{"--" + flagMaxSize, "13", 1},
+		{"--" + flagMaxFileSize, "6", 0},
+		{"--" + flagMaxFiles, "2", 2},
+		{"--" + flagMaxSize, "14", 2},
+		{"--" + flagMaxFileSize, "7", 2},
+		{"--" + flagMaxSize, "0", 2},
 	} {
 		t.Run(tc.flag+"="+tc.value, func(t *testing.T) {
 			out := t.TempDir()
 			cmd := NewCommand()
 			cmd.SilenceErrors = true
-			cmd.SetArgs([]string{source, "--output", out, tc.flag, tc.value})
+			cmd.SetArgs([]string{source, "--" + flagOutput, out, tc.flag, tc.value})
 			err := cmd.ExecuteContext(t.Context())
 
 			if tc.remaining == 2 && err != nil {
@@ -75,10 +75,12 @@ func TestExtractionLimits(t *testing.T) {
 
 func TestStandaloneLimit(t *testing.T) {
 	opts := options{
+		limits: defaultLimits(),
 		source: compressedFile(t, archives.Zstd{}),
 		output: filepath.Join(t.TempDir(), "tool.bin"),
-		limits: limits{file: 1},
 	}
+	opts.limits.file = 1
+
 	if err := extract(t.Context(), opts); err == nil {
 		t.Fatal("expected size limit error")
 	}

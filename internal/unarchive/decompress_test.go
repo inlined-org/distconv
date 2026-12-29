@@ -15,12 +15,18 @@ const payload = "standalone compression test\x00\xff"
 func compressedFile(t *testing.T, codec archives.Compression) string {
 	t.Helper()
 
+	return compressPayload(t, codec, payload)
+}
+
+func compressPayload(t *testing.T, codec archives.Compression, data string) string {
+	t.Helper()
+
 	var buf bytes.Buffer
 	w, err := codec.OpenWriter(&buf)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = w.Write([]byte(payload))
+	_, err = w.Write([]byte(data))
 	if err := errors.Join(err, w.Close()); err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +61,7 @@ func TestDecompress(t *testing.T) {
 }
 
 func TestDecompressCorruptStream(t *testing.T) {
-	opts := options{source: compressedFile(t, archives.Gz{}), output: filepath.Join(t.TempDir(), "renamed"), override: "gz"}
+	opts := options{limits: defaultLimits(), source: compressedFile(t, archives.Gz{}), output: filepath.Join(t.TempDir(), "renamed"), override: "gz"}
 	info, err := os.Stat(opts.source)
 	if err != nil {
 		t.Fatal(err)
@@ -74,13 +80,14 @@ func TestDecompressCorruptStream(t *testing.T) {
 
 func TestDecompressRejectsStripPrefixBeforeCreatingOutput(t *testing.T) {
 	opts := options{
+		limits:      defaultLimits(),
 		source:      compressedFile(t, archives.Zstd{}),
 		output:      filepath.Join(t.TempDir(), "out"),
 		stripPrefix: "pkg",
 	}
 
 	if err := extract(t.Context(), opts); err == nil {
-		t.Fatal("accepted --strip_prefix for a standalone stream")
+		t.Fatal("accepted --" + flagStripPrefix + " for a standalone stream")
 	}
 	if _, err := os.Stat(opts.output); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("expected no output file, got %v", err)
@@ -92,7 +99,7 @@ func TestDecompressNamedOutput(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "renamed")
 
 	cmd := NewCommand()
-	cmd.SetArgs([]string{source, "--output", out})
+	cmd.SetArgs([]string{source, "--" + flagOutput, out})
 	if err := cmd.ExecuteContext(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -106,6 +113,7 @@ func TestDecompressNamedOutput(t *testing.T) {
 func TestDecompressMissingParent(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "missing")
 	opts := options{
+		limits: defaultLimits(),
 		source: compressedFile(t, archives.Gz{}),
 		output: filepath.Join(dir, "tool"),
 	}

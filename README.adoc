@@ -29,3 +29,11 @@ Existing files are never overwritten.
 
 New archive directories appear only after extraction succeeds.
 When extracting into an existing directory, completed files remain if extraction fails.
+
+Relative symlinks must resolve inside the output directory.
+`--max_size` limits extracted data (default 10 GiB).
+`--max_window_size` limits Zstandard history and XZ dictionary size (default 64 MiB).
+It does not cap total process memory.
+
+For LLVM 23.1.7 Linux x64, use `--max_size 16GiB` for either archive.
+The Zstandard version also needs `--max_window_size 1GiB`.

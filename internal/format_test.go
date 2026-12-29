@@ -2,7 +2,11 @@ package internal
 
 import (
 	"bytes"
+	"compress/gzip"
+	"io"
 	"testing"
+
+	"github.com/mholt/archives"
 )
 
 func TestParse(t *testing.T) {
@@ -34,6 +38,46 @@ func TestParseStream(t *testing.T) {
 
 		if format.Extension() != want || stream.Len() != 4 {
 			t.Errorf("override %q: got %q with %d bytes remaining", override, format.Extension(), stream.Len())
+		}
+	}
+}
+
+func TestConfiguredStream(t *testing.T) {
+	var buf bytes.Buffer
+	buf.WriteString("prefix")
+	start := int64(buf.Len())
+
+	writer := gzip.NewWriter(&buf)
+	if _, err := writer.Write([]byte("content")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	stream := bytes.NewReader(buf.Bytes())
+	if _, err := stream.Seek(start, io.SeekStart); err != nil {
+		t.Fatal(err)
+	}
+
+	codec := archives.Gz{DisableMultistream: true}
+	for _, override := range []string{"", "gz", "tar.gz"} {
+		format, err := Parse(t.Context(), "bundle", override, stream, archives.Xz{}, codec)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if override == "tar.gz" {
+			format = format.(archives.CompressedArchive).Compression
+		}
+
+		if format != codec {
+			t.Fatalf("override %q lost codec settings: %#v", override, format)
+		}
+
+		if pos, err := stream.Seek(0, io.SeekCurrent); err != nil || pos != start {
+			t.Fatalf("stream position = %d, error = %v", pos, err)
 		}
 	}
 }

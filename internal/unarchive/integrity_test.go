@@ -47,7 +47,7 @@ func TestGzipTrailer(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
-			opts := options{source: filepath.Join(dir, "pkg.tar.gz"), output: filepath.Join(dir, "pkg")}
+			opts := options{limits: defaultLimits(), source: filepath.Join(dir, "pkg.tar.gz"), output: filepath.Join(dir, "pkg")}
 
 			if err := os.WriteFile(opts.source, input, 0o600); err != nil {
 				t.Fatal(err)

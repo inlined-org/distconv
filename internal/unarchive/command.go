@@ -9,8 +9,17 @@ import (
 )
 
 const (
+	flagOutput        = "output"
+	flagStripPrefix   = "strip_prefix"
+	flagFormat        = "format"
+	flagMaxFiles      = "max_files"
+	flagMaxSize       = "max_size"
+	flagMaxFileSize   = "max_file_size"
+	flagMaxWindowSize = "max_window_size"
+
 	defaultMaxFiles    = 100_000
 	defaultMaxSize     = 10 << 30
+	defaultMaxWindow   = 64 << 20
 	defaultMaxFileSize = 2 << 30
 )
 
@@ -20,6 +29,15 @@ type options struct {
 	stripPrefix string
 	override    string
 	limits      limits
+}
+
+func defaultLimits() limits {
+	return limits{
+		files:  defaultMaxFiles,
+		total:  defaultMaxSize,
+		file:   defaultMaxFileSize,
+		window: defaultMaxWindow,
+	}
 }
 
 func defaultOutput(source, override string) (string, error) {
@@ -42,7 +60,7 @@ func defaultOutput(source, override string) (string, error) {
 	}
 
 	if ext == "" || stem == "" || stem == extractRoot || strings.Contains(stem, `\`) {
-		return "", fmt.Errorf("cannot infer output for %q, specify --output", source)
+		return "", fmt.Errorf("cannot infer output for %q, specify --%s", source, flagOutput)
 	}
 
 	if _, err := cleanPath(stem); err != nil {
@@ -53,7 +71,7 @@ func defaultOutput(source, override string) (string, error) {
 }
 
 func NewCommand() *cobra.Command {
-	opts := options{limits: limits{total: defaultMaxSize, file: defaultMaxFileSize}}
+	opts := options{limits: defaultLimits()}
 
 	cmd := &cobra.Command{
 		Use:          "unarchive <path>",
@@ -61,6 +79,10 @@ func NewCommand() *cobra.Command {
 		Args:         cobra.ExactArgs(1),
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := validateWindow(opts.limits.window); err != nil {
+				return err
+			}
+
 			run := opts
 			run.source = args[0]
 
@@ -78,14 +100,16 @@ func NewCommand() *cobra.Command {
 	}
 
 	flags := cmd.Flags()
-	flags.StringVar(&opts.output, "output", "", "Output directory or file (default: input path without its extension)")
+	flags.StringVar(&opts.output, flagOutput, "", "Output directory or file (default: input path without its extension)")
 
-	flags.StringVar(&opts.stripPrefix, "strip_prefix", "", "Extract only this subtree and remove its path prefix")
-	flags.StringVar(&opts.override, "format", "", "Override the detected format")
+	flags.StringVar(&opts.stripPrefix, flagStripPrefix, "", "Extract only this subtree and remove its path prefix")
+	flags.StringVar(&opts.override, flagFormat, "", "Override the detected format")
 
-	flags.Uint64Var(&opts.limits.files, "max_files", defaultMaxFiles, "Maximum number of extracted files (0 disables)")
-	flags.Var(&opts.limits.total, "max_size", "Maximum total output size (e.g. 500MB or 1.5GiB, 0 disables)")
-	flags.Var(&opts.limits.file, "max_file_size", "Maximum size per file (e.g. 500MB or 1.5GiB, 0 disables)")
+	flags.Uint64Var(&opts.limits.files, flagMaxFiles, opts.limits.files, "Maximum number of extracted files (0 disables)")
+	flags.Var(&opts.limits.total, flagMaxSize, "Maximum total output size (e.g. 500MB or 1.5GiB, 0 disables)")
+	flags.Var(&opts.limits.file, flagMaxFileSize, "Maximum size per file (e.g. 500MB or 1.5GiB, 0 disables)")
+
+	flags.Var(&opts.limits.window, flagMaxWindowSize, "Maximum Zstandard window or XZ dictionary size")
 
 	return cmd
 }
