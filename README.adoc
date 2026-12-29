@@ -1,0 +1,31 @@
+= distconv
+
+A command-line tool for extracting archives and decompressing individual files.
+No external extraction tools are required.
+
+== Usage
+
+[source,shell]
+----
+distconv <command> [arguments] [flags]
+----
+
+Run `distconv --help` to list commands or `distconv <command> --help` for command-specific options.
+
+=== unarchive
+
+[source,shell]
+----
+distconv unarchive package.tar.zst
+distconv unarchive package.zip --strip_prefix package/bin --output bin
+distconv unarchive tool.zst
+distconv unarchive tool.zst --output mytool
+----
+
+By default, output goes beside the input.
+`package.tar.zst` extracts into `package/`, and `tool.zst` decompresses to `tool`.
+Use `--output` to choose a directory for an archive or a filename for a standalone file.
+Existing files are never overwritten.
+
+New archive directories appear only after extraction succeeds.
+When extracting into an existing directory, completed files remain if extraction fails.

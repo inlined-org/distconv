@@ -1,0 +1,37 @@
+name: Build distconv
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        runner: [ubuntu-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Install Make with Chocolatey
+        if: runner.os == 'Windows'
+        run: choco install make -y
+
+      - name: Test and build
+        run: make check GOARCH=amd64
+
+      - name: Upload standalone executable
+        uses: actions/upload-artifact@v7
+        with:
+          path: distconv-*
+          archive: false
+          if-no-files-found: error
