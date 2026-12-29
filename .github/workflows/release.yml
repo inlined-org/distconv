@@ -1,0 +1,41 @@
+name: Release distconv
+
+on:
+  push:
+    tags: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event.created
+    uses: ./.github/workflows/build.yml
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download standalone executables
+        uses: actions/download-artifact@v8
+        with:
+          pattern: distconv-*
+          merge-multiple: true
+          path: assets
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        working-directory: assets
+        run: |
+          binaries=(distconv-linux-{x64,x86} distconv-windows-{x64,x86}.exe)
+          for binary in "${binaries[@]}"; do
+            test -s "$binary" || { echo "Missing or empty asset: $binary"; exit 1; }
+          done
+
+          gh release create --verify-tag --generate-notes -- "$TAG" "${binaries[@]}"
