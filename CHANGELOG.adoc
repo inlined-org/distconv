@@ -4,10 +4,11 @@
 
 All notable changes to this project are documented here.
 
-== Unreleased
+== 0.1.0 (2026-12-29)
 
 === Unarchive
 
 * Unarchive: adds support for unarchiving any archive or compressed file
+* Unarchive: fix bug where a archives trailer may be missing
 
 
