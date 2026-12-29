@@ -2,6 +2,7 @@ package unarchive
 
 import (
 	"archive/tar"
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -190,6 +191,28 @@ func withOutputDir(output string, extract func(string) error) (err error) {
 	return os.Rename(staged, output)
 }
 
+func readArchive(ctx context.Context, source io.Reader, archive archives.Extractor, handle archives.FileHandler) error {
+	compressed, ok := archive.(archives.CompressedArchive)
+	if !ok {
+		return archive.Extract(ctx, source, handle)
+	}
+
+	stream, err := compressed.OpenReader(source)
+	if err != nil {
+		return err
+	}
+
+	// TAR can finish before the decoder validates its trailer. Keep any error
+	// returned with the last block and read through EOF before publishing.
+	reader := bufio.NewReader(stream)
+	err = compressed.Extraction.Extract(ctx, reader, handle)
+	if err == nil {
+		_, err = io.Copy(io.Discard, reader)
+	}
+
+	return errors.Join(err, stream.Close())
+}
+
 func extractInto(ctx context.Context, source *os.File, archive archives.Extractor, dest extractDir, dir string) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -198,7 +221,7 @@ func extractInto(ctx context.Context, source *os.File, archive archives.Extracto
 
 	dest.root = root
 
-	err = archive.Extract(ctx, source, dest.extract)
+	err = readArchive(ctx, source, archive, dest.extract)
 	if err := errors.Join(err, root.Close()); err != nil {
 		return err
 	}

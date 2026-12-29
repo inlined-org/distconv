@@ -7,11 +7,14 @@ permissions:
 
 jobs:
   build:
-    name: Build on ${{ matrix.runner }}
+    name: Build ${{ matrix.arch.name }} on ${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
     strategy:
       matrix:
         runner: [ubuntu-latest, windows-latest]
+        arch:
+          - { name: x64, goarch: amd64 }
+          - { name: x86, goarch: '386' }
 
     steps:
       - uses: actions/checkout@v7
@@ -27,11 +30,11 @@ jobs:
         run: choco install make -y
 
       - name: Test and build
-        run: make check GOARCH=amd64
+        run: make check GOARCH=${{ matrix.arch.goarch }}
 
       - name: Upload standalone executable
         uses: actions/upload-artifact@v7
         with:
-          path: distconv-*
+          path: distconv-*-${{ matrix.arch.name }}*
           archive: false
           if-no-files-found: error

@@ -4,7 +4,11 @@ export CGO_ENABLED := 0
 export GOOS := $(shell "$(GO)" env GOOS)
 export GOARCH := $(shell "$(GO)" env GOARCH)
 
-BINARY := distconv-$(GOOS)-$(GOARCH)$(if $(filter windows,$(GOOS)),.exe)
+ARCH_amd64 := x64
+ARCH_386 := x86
+ARCH := $(or $(ARCH_$(GOARCH)),$(GOARCH))
+
+BINARY := distconv-$(GOOS)-$(ARCH)$(if $(filter windows,$(GOOS)),.exe)
 
 .PHONY: build test check
 
